@@ -1,12 +1,6 @@
-# NUE REV — GitHub update v36
+# NueRev update v37
+Includes the GHL external form integration, existing A2P consent and previous media updates, revised Contact confirmation, and 18+ Terms & Conditions.
 
-This cumulative source patch includes the earlier video, A2P consent, privacy/terms and the new HighLevel integration.
+Extract this ZIP and upload the extracted files/folders to the root of https://github.com/Carefrontusa/NueRev, replacing matching files while preserving folder paths. Keep all other existing source files and assets. Commit to main and wait for the Netlify deploy to publish. Do not upload the ZIP itself.
 
-1. Unzip this archive. Open https://github.com/Carefrontusa/NueRev and upload the extracted files and folders to the repository root, replacing matching files and preserving the src/ and api/ paths. Do not upload the ZIP itself. Keep all other existing files and assets.
-2. Commit the changes to the main branch. In Netlify, check Deploys and wait for Published. The existing build command and publish directory are unchanged.
-3. Open https://nuerev.io over HTTPS (a local/ChatGPT preview intentionally does not send data).
-4. In GoHighLevel go to Sites > Forms > Submissions > External Forms. Send one distinctly named test inquiry through each of the five lead locations: homepage assessment, /assessment/, /contact/, /partner-application/, and /solution-provider/. Verify each submission and the corresponding contact record. Map custom fields and both separate SMS consent checkboxes. Unchecked or absent consent does not authorize texts.
-5. Configure the lead workflows, notifications and pipelines. Gate transactional and marketing SMS separately on explicit affirmative consent and respect STOP/DND. Confirm form data and attribution are mapped. Test an inquiry without a phone and without SMS permission.
-6. The integration uses the supplied HighLevel external tracking snippet. It captures actual submit events; it does not supply a documented delivery receipt. The site does not redirect form submissions to Calendly, and separate booking CTAs still work. If you need confirmed delivery resilient to blocked client scripts, connect a secure server-side GHL receiver instead.
-
-Do not share private webhook keys in public source code. No private keys are included in this patch.
+Check the live HTTPS site at https://nuerev.io/contact/ and https://nuerev.io/terms/. The preview does not transmit leads. Test the five lead forms on the live site and verify submissions in GoHighLevel Sites > Forms > Submissions > External Forms. Map the two independent opt-in fields; do not interpret missing or unchecked consent as authorization. Keep STOP/DND honored. GHL does not supply a documented delivery receipt for the external tracking script.

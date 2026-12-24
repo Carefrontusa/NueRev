@@ -304,3 +304,7 @@ for(let i=0;i<smsPages.length;i++){
 }
 assert.doesNotMatch(fs.readFileSync('dist/data-licensing/index.html','utf8'),/data-ghl-form/);
 await import('./test-ghl-tracking.mjs');
+
+assert.match(fs.readFileSync('dist/terms/index.html','utf8'),/Age restriction \(18\+\):<\/strong> You must be at least 18 years of age/);
+assert.match(fs.readFileSync('dist/client.mjs','utf8'),/Thank you for contacting NueRev\. We look forward to connecting with you\./);
+console.log('PASS: Contact-specific confirmation and 18+ eligibility terms.');
