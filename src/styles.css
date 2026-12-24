@@ -504,7 +504,12 @@ section[id],#portal,details{scroll-margin-top:110px}.phone-sticky{padding-bottom
 /* Responsive media: one stable player, native controls, and a genuine audio CTA
    if the browser requires an interaction. Keep controls unobscured. */
 .portrait-video-player{position:relative;display:grid;justify-items:center;align-content:center;gap:13px;width:100%;padding:24px 16px}
-.portrait-video-player .phone-video{display:block;width:min(100%,250px);height:auto;aspect-ratio:9/16;transform:none;border:5px solid #263d50;object-fit:contain;background:#101923;max-width:100%}
+.phone-tilt-stage{position:relative;width:min(100%,250px);min-width:0}
+.phone-tilt-surface{position:relative;width:100%;transform:none;transform-origin:center;transition:transform .3s ease-out}
+@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+  .phone-tilt-stage.is-tilting .phone-tilt-surface{transform:perspective(950px) rotateX(var(--phone-rx,0deg)) rotateY(var(--phone-ry,0deg)) translateY(-4px);transition:transform .1s ease-out}
+}
+.portrait-video-player .phone-video{display:block;width:100%;height:auto;aspect-ratio:9/16;transform:none;border:5px solid #263d50;object-fit:contain;background:#101923;max-width:100%}
 .portrait-video-player .play-label{position:static;text-align:center;font-size:.83rem;line-height:1.4}
 .portrait-video-player .video-sound-button,.wide-video-player .video-sound-button{bottom:auto;top:45%;left:50%;transform:translate(-50%,-50%);min-height:48px;max-width:calc(100% - 24px);padding:12px 18px;white-space:normal;text-align:center}
 .video-wide{aspect-ratio:16/9;object-fit:contain}
@@ -534,7 +539,7 @@ section[id],#portal,details{scroll-margin-top:110px}.phone-sticky{padding-bottom
   .calc-chart{gap:clamp(3px,.9vw,8px)}
   .calc-chart>div{min-width:0}
   .calc-annual{font-size:clamp(2.1rem,9vw,3.2rem);overflow-wrap:normal}
-  .portrait-video-player .phone-video{width:min(100%,280px,calc(69dvh * 9 / 16))}
+  .phone-tilt-stage{width:min(100%,280px,calc(69dvh * 9 / 16))}
   .portrait-video-player{padding:24px 14px}
   .solution-art:has(.portrait-video-player){min-height:0}
   .solution-block:has(.savings-tilt-stage) .solution-copy{grid-row:1}
@@ -685,3 +690,19 @@ section[id],#portal,details{scroll-margin-top:110px}.phone-sticky{padding-bottom
   .estimate-result-label{margin-top:22px}
 }
 @media(prefers-reduced-motion:reduce){.estimate-track i,.estimate-track [data-estimate-band]{transition:none}}
+
+
+/* Optional transactional and marketing SMS permissions are separate from submitting an inquiry. */
+.sms-consents{border:1px solid var(--line);border-radius:15px;padding:16px 18px;margin:20px 0 0;min-width:0;background:#f9fbfa}
+.sms-consents legend{padding:0 8px;font-weight:700;color:var(--ink);font-size:.96rem}
+.sms-consents .sms-consent{margin:8px 0 14px;grid-template-columns:23px minmax(0,1fr);font-size:.875rem;line-height:1.65;cursor:pointer}
+.sms-consents .sms-consent input{width:21px;height:21px;margin:3px 0 0;flex-shrink:0;cursor:pointer}
+.sms-consents .sms-consent input:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+.sms-consents .sms-consent strong{color:var(--ink)}
+.sms-consents .sms-legal{font-size:.82rem;line-height:1.6;margin:12px 0 0;color:var(--muted)}
+.sms-consents .sms-legal a{color:var(--green);text-decoration:underline;text-underline-offset:3px}
+.sms-preview-note{margin-top:12px}
+@media(max-width:520px){.sms-consents{padding:12px 12px}.sms-consents .sms-consent{font-size:.84rem;gap:9px}}
+
+.form-legal-footer{display:flex;justify-content:center;align-items:center;gap:10px;flex-wrap:wrap;text-align:center;font-size:.86rem;line-height:1.5;border-top:1px solid var(--line);padding-top:15px;margin-top:18px;color:var(--muted)}
+.form-legal-footer a{color:var(--green);text-decoration:underline;text-underline-offset:3px}

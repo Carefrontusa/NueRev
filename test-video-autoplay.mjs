@@ -12,7 +12,8 @@ class Player extends EventTarget {
   muted=true; volume=0; paused=true; ended=false;
   hasAttribute(name){return name==='data-autoplay-early';}
   parentElement={querySelector:()=>button};
-  getBoundingClientRect(){return geometry;}
+  closest(name){assert.equal(name,'[data-phone-tilt]');return {getBoundingClientRect:()=>geometry};}
+  getBoundingClientRect(){throw new Error('The moving video must not be used to measure viewport visibility');}
   play(){
     playCount++;
     assert.equal(this.muted,false,'scroll request must start with sound');

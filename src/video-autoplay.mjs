@@ -10,7 +10,7 @@ export function initVideoAutoplay(videos, motion=matchMedia('(prefers-reduced-mo
   if(!videos.length)return;
   const touchScreen=matchMedia('(pointer: coarse), (hover: none), (max-width: 850px)');
   const players=videos.map(video=>({
-    video, button:video.parentElement.querySelector('[data-video-sound]'),
+    video, visibilityTarget:video.closest?.('[data-phone-tilt]')||video, button:video.parentElement.querySelector('[data-video-sound]'),
     early:video.hasAttribute?.('data-autoplay-early')===true, retried:false,
     fraction:0, active:false, waiting:false, manualPause:false, pending:0,
     generation:0, scriptPause:false
@@ -48,7 +48,7 @@ export function initVideoAutoplay(videos, motion=matchMedia('(prefers-reduced-mo
     // zoom and in-app browser viewport rather than the larger layout viewport.
     const viewport=window.visualViewport;
     const width=viewport?.width||innerWidth,height=viewport?.height||innerHeight;
-    for(const p of players)p.fraction=visibleVideoFraction(p.video.getBoundingClientRect(),width,height,viewport?.offsetLeft||0,viewport?.offsetTop||0);
+    for(const p of players)p.fraction=visibleVideoFraction(p.visibilityTarget.getBoundingClientRect(),width,height,viewport?.offsetLeft||0,viewport?.offsetTop||0);
     // The short overview is a quick introduction. Start its audible request
     // as soon as a meaningful part of the actual video enters the screen.
     const eligible=players.filter(p=>p.fraction>=(p.active?.10:p.early?.18:touchScreen.matches?.28:.45)).sort((a,b)=>b.fraction-a.fraction);
@@ -120,7 +120,7 @@ export function initVideoAutoplay(videos, motion=matchMedia('(prefers-reduced-mo
   motion.addEventListener?.('change',()=>{for(const p of players){p.active=false;pause(p);}schedule();});
   if('IntersectionObserver' in window){
     const observer=new IntersectionObserver(schedule,{threshold:[0,.10,.18,.28,.45,.55,.6,.8,1]});
-    players.forEach(p=>observer.observe(p.video));
+    players.forEach(p=>observer.observe(p.visibilityTarget));
     // Warm the media before it enters the smaller mobile viewport. This only
     // sets preload; it never creates audible playback offscreen.
     const preloadObserver=new IntersectionObserver(entries=>{

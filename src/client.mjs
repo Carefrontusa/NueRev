@@ -57,6 +57,32 @@ $$('[data-savings-tilt]').forEach(stage=>{
   savingsMotion.addEventListener?.('change',reset);
 });
 
+// The phone moves inside a static pointer target, so it never jumps under
+// the cursor or distorts viewport measurements for scroll-triggered playback.
+$$('[data-phone-tilt]').forEach(stage=>{
+  let frame=0,point=null;
+  const reset=()=>{if(frame)cancelAnimationFrame(frame);frame=0;point=null;stage.classList.remove('is-tilting');stage.style.removeProperty('--phone-rx');stage.style.removeProperty('--phone-ry');};
+  stage.addEventListener('pointermove',event=>{
+    if(!savingsMotion.matches||event.pointerType==='touch')return;
+    point={x:event.clientX,y:event.clientY};
+    if(frame)return;
+    frame=requestAnimationFrame(()=>{
+      frame=0;if(!point)return;
+      const bounds=stage.getBoundingClientRect();
+      if(!bounds.width||!bounds.height)return;
+      const clamp=n=>Math.max(-1,Math.min(1,n));
+      const x=clamp((point.x-bounds.left-bounds.width/2)/(bounds.width/2));
+      const y=clamp((point.y-bounds.top-bounds.height/2)/(bounds.height/2));
+      stage.style.setProperty('--phone-rx',(-y*10).toFixed(2)+'deg');
+      stage.style.setProperty('--phone-ry',(x*12).toFixed(2)+'deg');
+      stage.classList.add('is-tilting');
+    });
+  },{passive:true});
+  stage.addEventListener('pointerleave',reset);
+  stage.addEventListener('pointercancel',reset);
+  savingsMotion.addEventListener?.('change',reset);
+});
+
 const hero=$('.hero');if(hero&&!reduced&&matchMedia('(pointer:fine) and (min-width:851px)').matches){const orb=$('.orb-scene',hero);let pending=false;addEventListener('scroll',()=>{if(!pending){pending=true;requestAnimationFrame(()=>{orb.style.translate='0 '+Math.min(scrollY*.08,65)+'px';pending=false})}},{passive:true})}
 const autoplayVideos=$$('[data-autoplay]');
 autoplayVideos.forEach(v=>{
@@ -139,6 +165,13 @@ function show(moveFocus=false){
 function valid(){
   let fields=$$('input,select,textarea',steps[index]);
   for(let f of fields){if(!f.checkValidity()){f.reportValidity();f.focus();return false}}
+  if(index===steps.length-1&&(form.elements.sms_transactional_consent?.checked||form.elements.sms_marketing_consent?.checked)){
+    const phone=form.elements.phone;
+    if(!phone||!(/^[+0-9() .-]{7,24}$/).test(phone.value)||phone.value.replace(/\D/g,'').length<7){
+      status.textContent='Enter a valid phone number to receive texts, or leave both text preferences unchecked.';
+      phone?.focus();return false;
+    }
+  }
   if(kind==='assessment'&&steps[index].querySelector('[name="desk"]')&&+form.elements.desk.value>+form.elements.employees.value){
     status.textContent='Desk-based employee count cannot exceed the total W-2 employee count.';
     form.elements.desk.focus();return false;
@@ -159,4 +192,4 @@ if(kind==='assessment'){
     radio.addEventListener('click',()=>{if(index===0&&radio.checked)advance()});
   });
 }
-form.addEventListener('submit',async e=>{e.preventDefault();if(index<steps.length-1){advance();return}if(!config.endpoint||busy||!valid()||form.elements.website_confirm.value)return;track('form_submit_attempt',{form_kind:kind});let values=Object.fromEntries(new FormData(form));delete values.website_confirm;values.attribution=attribution;values.website_confirm='';values.leadSource=attribution.utm_source||'direct';values.selectedSolution=attribution.solution||values.interest||values.program||'';if(!config.endpoint){track('form_submission_failed',{form_kind:kind,reason:'not_configured'});status.textContent='Online inquiry submission is not available. Please book a consultation instead.';return}busy=true;submit.disabled=true;status.textContent='Submitting securely…';try{let result=await fetch(config.endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(values)});if(!result.ok)throw Error('Submission rejected');let data=await result.json();if(data.accepted!==true)throw Error('Submission not confirmed');track('generate_lead',{form_kind:kind});status.textContent='Inquiry received. Thank you.';submit.hidden=true;if(config.bookingUrl){let a=document.createElement('a');a.className='btn';a.href='/consultation/';a.textContent='Schedule a consultation';form.appendChild(a)}}catch{track('form_submission_failed',{form_kind:kind,reason:'request_failed'});status.textContent='We could not confirm receipt. Please try again later.';submit.disabled=false}finally{busy=false}});show()});
+form.addEventListener('submit',async e=>{e.preventDefault();if(index<steps.length-1){advance();return}if(!config.endpoint||busy||!valid()||form.elements.website_confirm.value)return;track('form_submit_attempt',{form_kind:kind});let values=Object.fromEntries(new FormData(form));delete values.website_confirm;const hasPhone=/^[+0-9() .-]{7,24}$/.test(String(values.phone||''))&&String(values.phone||'').replace(/\D/g,'').length>=7;values.sms_transactional_consent=hasPhone&&form.elements.sms_transactional_consent?.checked===true;values.sms_marketing_consent=hasPhone&&form.elements.sms_marketing_consent?.checked===true;values.attribution=attribution;values.website_confirm='';values.leadSource=attribution.utm_source||'direct';values.selectedSolution=attribution.solution||values.interest||values.program||'';if(!config.endpoint){track('form_submission_failed',{form_kind:kind,reason:'not_configured'});status.textContent='Online inquiry submission is not available. Please book a consultation instead.';return}busy=true;submit.disabled=true;status.textContent='Submitting securely…';try{let result=await fetch(config.endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(values)});if(!result.ok)throw Error('Submission rejected');let data=await result.json();if(data.accepted!==true)throw Error('Submission not confirmed');track('generate_lead',{form_kind:kind});status.textContent='Inquiry received. Thank you.';submit.hidden=true;if(config.bookingUrl){let a=document.createElement('a');a.className='btn';a.href='/consultation/';a.textContent='Schedule a consultation';form.appendChild(a)}}catch{track('form_submission_failed',{form_kind:kind,reason:'request_failed'});status.textContent='We could not confirm receipt. Please try again later.';submit.disabled=false}finally{busy=false}});show()});

@@ -47,6 +47,7 @@ for (const file of ['dist/index.html','dist/assessment/index.html']) {
 }
 for(const file of ['dist/index.html','dist/solutions/index.html']){
   const html=fs.readFileSync(file,'utf8');
+  assert.match(html,/<div class="phone-tilt-stage" data-phone-tilt><div class="phone-tilt-surface"><video/);
   assert.match(html,/<video class="phone-video"[^>]*data-autoplay data-autoplay-audio playsinline[^>]*data-autoplay-early[^>]*preload="metadata"/);
   assert.match(html,/<button[^>]*data-video-sound hidden>Play with sound<\/button>/);
 }
@@ -136,7 +137,7 @@ assert.match(homepage,/data-form-booking hidden>Book a Consultation/);
 assert.ok(fs.existsSync('dist/assessment-fit.mjs'));
 for(const slug of ['partner-application','solution-provider']){
   const h=fs.readFileSync('dist/'+slug+'/index.html','utf8');
-  assert.match(h,/Online inquiries are not available yet/);
+  assert.match(h,/Form entries are not submitted/);
   assert.match(h,/Book a Consultation/);
 }
 console.log('PASS: conversion layout, real consultation fallback, optional source count, assessment screening and savings, canonical metadata, clean navigation.');
@@ -154,15 +155,15 @@ for(const [slug,g] of Object.entries(industryGuides)){
   assert.match(guide,/href="\/assessment\/\?industry=/);
 }
 const contact=fs.readFileSync('dist/contact/index.html','utf8');
-assert.match(contact,/data-contact-preview/);
-assert.match(contact,/<fieldset disabled aria-label="Inquiry form opens soon"/);
+assert.match(contact,/data-form="contact"/);
+assert.match(contact,/Form entries are not submitted/);
 assert.match(contact,/name="contact" type="text" required/);
 assert.match(contact,/name="company" type="text" required/);
 assert.match(contact,/name="email" type="email" required/);
 assert.match(contact,/name="phone" type="tel"\s+autocomplete/);
 assert.match(contact,/Book a Consultation/);
-assert.match(contact,/Written inquiries will be available soon/);
-assert.match(contact,/type="button" class="btn" disabled>Send inquiry/);
+assert.doesNotMatch(contact,/Written inquiries will be available soon/);
+assert.match(contact,/type="submit" class="btn" data-submit hidden disabled>Send inquiry/);
 const benefitsHero=fs.readFileSync('dist/supplemental-benefits/index.html','utf8').match(/<section class="pagehero benefithero"[\s\S]*?<\/section>/)[0];
 assert.match(benefitsHero,/class="panel benefit-summary-card"/);
 assert.match(benefitsHero,/class="chart-small stable-savings-chart"/);
@@ -259,3 +260,31 @@ for(const file of html){
 console.log('PASS: 14 observed benchmark ranges, screening rules, bounded and monotonic system multipliers, accessible data estimator on Data Licensing only.');
 
 await import('./test-video-autoplay.mjs');
+
+
+// Each actual lead form has its own pair of optional, affirmative SMS preferences.
+const smsPages=['dist/index.html','dist/assessment/index.html','dist/contact/index.html','dist/partner-application/index.html','dist/solution-provider/index.html'];
+for(const p of smsPages){
+  const h=fs.readFileSync(p,'utf8');
+  const inquiry=h.match(/<form[^>]*data-form="[^"]+"[\s\S]*?<\/form>/)?.[0];
+  assert.ok(inquiry,p+' lead form');
+  const block=inquiry.match(/<fieldset class="sms-consents">[\s\S]*?<\/fieldset>/)?.[0];
+  assert.ok(block,p+' SMS consent fieldset');
+  const choices=[...block.matchAll(/<input [^>]*type="checkbox"[^>]*>/g)].map(x=>x[0]);
+  assert.equal(choices.length,2,p+' exactly two options');
+  for(const field of ['sms_transactional_consent','sms_marketing_consent']){
+    assert.equal(choices.filter(x=>x.includes('name="'+field+'"')).length,1);
+  }
+  for(const choice of choices)assert.doesNotMatch(choice,/\b(?:checked|required|disabled)\b/);
+  assert.equal((block.match(/Legacy Builderz LLC/g)||[]).length,2);
+  assert.equal((block.match(/Reply HELP for help or STOP to opt out/g)||[]).length,2);
+  assert.match(inquiry,/<div class="form-legal-footer"><a href="\/privacy\/">Privacy Policy<\/a>.*<a href="\/terms\/">Terms &amp; Conditions<\/a><\/div><\/form>/);
+  assert.match(inquiry,/name="phone"/);
+  assert.doesNotMatch(inquiry,/name="consent"|ACI SOLUTIONS GROUP|Rich Reports/);
+}
+assert.match(fs.readFileSync('dist/privacy/index.html','utf8'),/No mobile information will be shared with third parties\/affiliates for marketing\/promotional purposes/);
+for(const p of ['dist/privacy/index.html','dist/terms/index.html']){const h=fs.readFileSync(p,'utf8');assert.match(h,/Legacy Builderz LLC/);assert.match(h,/href="tel:\+19043528591"/);assert.doesNotMatch(h,/Draft for legal review|Verified privacy contact details/);}
+assert.match(fs.readFileSync('dist/terms/index.html','utf8'),/Legacy Builderz LLC SMS program/);
+assert.doesNotMatch(fs.readFileSync('dist/data-licensing/index.html','utf8'),/sms_marketing_consent/);
+console.log('PASS: separate optional SMS checkboxes on all five lead-form locations; policy links and SMS disclosures; calculator remains unaffected.');
+await import('./test-sms-consent.mjs');
