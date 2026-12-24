@@ -1,6 +1,7 @@
 import {initDataEstimator} from './data-estimator.mjs';
 import {initVideoAutoplay} from './video-autoplay.mjs';
 import {assessmentFit} from './assessment-fit.mjs';
+import {createGhlTracker} from './ghl-tracking.mjs';
 import {initAnalytics} from './analytics.mjs';
 import {config,industries,dataTypes,benefits,roles,roleNotes,models} from './config.mjs';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];const money=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(n);
@@ -131,7 +132,8 @@ $$('[data-role]').forEach(el=>{let bs=$$('button',el);bs.forEach((b,i)=>b.addEve
 $$('[data-dashboard]').forEach(el=>{const views=[['Partner overview','Explore planned program and tracking features.',['Data Licensing','Supplemental Benefits','Opportunity tracking']],['Programs','Review the currently offered programs.',['Data Licensing','Supplemental Benefits']],['Referrals','Conceptual referral intake. No actual referrals submitted.',['Business profile','Program selection','Introducer details']],['Opportunities','Conceptual opportunity pipeline.',['Discovery','Provider review','Decision']],['Training','Planned program-specific onboarding resources.',['Program overview','Qualification training','Compliance guidance']],['Marketing','Planned approved collateral library.',['Program collateral','Outreach resources']],['Team','Potential team-management features subject to approval.',['Team roles','Program approvals']],['Notifications','Conceptual activity updates.',['Opportunity updates','Training reminders']]];let bs=$$('.dash-nav button',el);bs.forEach((b,i)=>b.addEventListener('click',()=>{activate(bs,i,'aria-pressed');$('[data-dash-title]',el).textContent=views[i][0];$('[data-dash-desc]',el).textContent=views[i][1];$('[data-dash-rows]',el).innerHTML=views[i][2].map(x=>'<div class="dash-row">'+x+'<small>Concept</small></div>').join('')}));$('[data-login]',el).addEventListener('click',()=>{if(config.partnerLoginUrl)location.href=config.partnerLoginUrl;else $('[data-login-status]',el).textContent='Partner login has not been configured yet.'})});
 let filters=$('[data-article-filter]');if(filters){let bs=$$('button',filters);bs.forEach((b,i)=>b.addEventListener('click',()=>{activate(bs,i,'aria-pressed');$$('article[data-category]').forEach(c=>c.hidden=!(b.dataset.category==='all'||c.dataset.category===b.dataset.category))}))}
 const params=new URLSearchParams(location.search);const attribution={};for(let k of ['ref','utm_source','utm_medium','utm_campaign','utm_term','utm_content','solution'])if(params.get(k))attribution[k]=params.get(k).slice(0,200);try{let prev=JSON.parse(sessionStorage.getItem('cr_attribution')||'{}');Object.assign(prev,attribution);sessionStorage.setItem('cr_attribution',JSON.stringify(prev));Object.assign(attribution,prev)}catch{}
-$$('[data-form]').forEach(form=>{let steps=$$('.form-step',form),index=0,back=$('[data-back]',form),next=$('[data-next]',form),submit=$('[data-submit]',form),status=$('[data-status]',form),kind=form.dataset.form;let busy=false;let started=false;function markStarted(){if(!started){started=true;track('form_start',{form_kind:kind})}}form.addEventListener('input',markStarted);if(kind==='assessment'&&params.get('solution')==='data-licensing'&&!params.get('objective'))form.elements.objective.value='Generate additional revenue';for(let k of ['industry','objective','role','interest','employees']){let f=form.elements[k];if(f&&params.get(k))f.value=params.get(k)}
+const ghlTracker=createGhlTracker({id:config.endpoint?'':config.ghlExternalTrackingId});
+$$('[data-form]').forEach(form=>{let steps=$$('.form-step',form),index=0,back=$('[data-back]',form),next=$('[data-next]',form),submit=$('[data-submit]',form),status=$('[data-status]',form),kind=form.dataset.form;const external=form.hasAttribute('data-ghl-form');let busy=false;let started=false;function markStarted(){if(!started){started=true;track('form_start',{form_kind:kind})}}form.addEventListener('input',markStarted);if(kind==='assessment'&&params.get('solution')==='data-licensing'&&!params.get('objective'))form.elements.objective.value='Generate additional revenue';for(let k of ['industry','objective','role','interest','employees']){let f=form.elements[k];if(f&&params.get(k))f.value=params.get(k)}
 function contactExtra(){let extra=$('[data-contact-extra]',form);if(!extra)return;let v=form.elements.interest.value;extra.innerHTML=v==='Supplemental Benefits'?'<label class="field">W-2 employees<input name="employees" type="number" min="0" max="100000" value="'+(Number(params.get('employees'))||'')+'"></label>':v==='Data Licensing'?'<label class="field">Desk-based employees<input name="desk" type="number" min="0" max="100000"></label>':v==='Become a Partner'?'<p class="fine">For detailed participation: <a href="/partner-application/">Partner Application</a></p>':v==='Become a Solution Provider'?'<p class="fine">For detailed proposals: <a href="/solution-provider/">Solution Provider Inquiry</a></p>':''}form.elements.interest?.addEventListener('change',contactExtra);contactExtra();
 function fit(){
   let result=$('[data-fit-summary]',form);if(!result)return;
@@ -150,8 +152,24 @@ function fit(){
   const note=document.createElement('p');note.className='fine fit-disclaimer';note.textContent='Preliminary indications only. Provider review is required; eligibility, outcomes and savings are not guaranteed.';result.append(note);
 }
 function show(moveFocus=false){
-  steps.forEach((s,i)=>s.hidden=i!==index);
-  back.hidden=index===0;next.hidden=index===steps.length-1;submit.hidden=!config.endpoint||index!==steps.length-1;const booking=$('[data-form-booking]',form);if(booking)booking.hidden=index!==steps.length-1;
+  const final=index===steps.length-1;
+  const review=external&&final&&steps.length>1;
+  // Reveal previous answers at the final step: HighLevel can read all live
+  // named fields, including the email/phone from earlier steps.
+  steps.forEach((s,i)=>s.hidden=i!==index&&!review);
+  form.classList.toggle('ghl-final-review',review);
+  form.noValidate=!(external&&final);
+  syncGhlValidity();
+  back.hidden=index===0;next.hidden=final;submit.hidden=!(config.endpoint||external)||!final;
+  const booking=$('[data-form-booking]',form);if(booking)booking.hidden=!final;
+  if(external){
+    submit.disabled=!final||busy||['idle','loading'].includes(ghlTracker.getState());
+    if(final)ghlTracker.ensure().then(state=>{
+      if(index!==steps.length-1||busy)return;
+      submit.disabled=false;
+      if(state==='failed')status.textContent='Unable to connect to our inquiry system. Please reload or call +1 904-352-8591.';
+    });
+  }else if(config.endpoint)submit.disabled=busy||!final;
   $('[data-step-label]',form).textContent='Step '+(index+1)+' of '+steps.length;
   $('.meter span',form).style.width=(index+1)/steps.length*100+'%';
   status.textContent='';fit();
@@ -162,8 +180,23 @@ function show(moveFocus=false){
     heading.scrollIntoView({block:'center',behavior:reduced?'auto':'smooth'});
   }
 }
+const phoneField=form.elements.phone,phoneRequired=Boolean(phoneField?.required);
+function syncGhlValidity(){
+  if(!external)return;
+  const opted=form.elements.sms_transactional_consent?.checked||form.elements.sms_marketing_consent?.checked;
+  if(phoneField){phoneField.required=phoneRequired||Boolean(opted);phoneField.setCustomValidity(opted&&phoneField.value.replace(/\D/g,'').length<7?'Enter a valid phone number for SMS consent or uncheck both choices.':'');}
+  const desk=form.elements.desk,workers=form.elements.employees;
+  if(desk&&workers)desk.setCustomValidity(desk.value!==''&&workers.value!==''&&+desk.value>+workers.value?'Desk-based employees cannot exceed total W-2 employees.':'');
+}
+form.addEventListener('input',syncGhlValidity);
+form.addEventListener('change',syncGhlValidity);
+// Suppress implicit Enter submissions on intermediate steps; Continue remains
+// the only action until the final review is visible.
+form.addEventListener('keydown',event=>{
+  if(external&&index<steps.length-1&&event.key==='Enter'&&event.target.matches('input:not([type="radio"]):not([type="checkbox"])')){event.preventDefault();advance();}
+});
 function valid(){
-  let fields=$$('input,select,textarea',steps[index]);
+  let fields=external&&index===steps.length-1?steps.flatMap(s=>$$('input,select,textarea',s)):$$('input,select,textarea',steps[index]);
   for(let f of fields){if(!f.checkValidity()){f.reportValidity();f.focus();return false}}
   if(index===steps.length-1&&(form.elements.sms_transactional_consent?.checked||form.elements.sms_marketing_consent?.checked)){
     const phone=form.elements.phone;
@@ -192,4 +225,23 @@ if(kind==='assessment'){
     radio.addEventListener('click',()=>{if(index===0&&radio.checked)advance()});
   });
 }
-form.addEventListener('submit',async e=>{e.preventDefault();if(index<steps.length-1){advance();return}if(!config.endpoint||busy||!valid()||form.elements.website_confirm.value)return;track('form_submit_attempt',{form_kind:kind});let values=Object.fromEntries(new FormData(form));delete values.website_confirm;const hasPhone=/^[+0-9() .-]{7,24}$/.test(String(values.phone||''))&&String(values.phone||'').replace(/\D/g,'').length>=7;values.sms_transactional_consent=hasPhone&&form.elements.sms_transactional_consent?.checked===true;values.sms_marketing_consent=hasPhone&&form.elements.sms_marketing_consent?.checked===true;values.attribution=attribution;values.website_confirm='';values.leadSource=attribution.utm_source||'direct';values.selectedSolution=attribution.solution||values.interest||values.program||'';if(!config.endpoint){track('form_submission_failed',{form_kind:kind,reason:'not_configured'});status.textContent='Online inquiry submission is not available. Please book a consultation instead.';return}busy=true;submit.disabled=true;status.textContent='Submitting securely…';try{let result=await fetch(config.endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(values)});if(!result.ok)throw Error('Submission rejected');let data=await result.json();if(data.accepted!==true)throw Error('Submission not confirmed');track('generate_lead',{form_kind:kind});status.textContent='Inquiry received. Thank you.';submit.hidden=true;if(config.bookingUrl){let a=document.createElement('a');a.className='btn';a.href='/consultation/';a.textContent='Schedule a consultation';form.appendChild(a)}}catch{track('form_submission_failed',{form_kind:kind,reason:'request_failed'});status.textContent='We could not confirm receipt. Please try again later.';submit.disabled=false}finally{busy=false}});show()});
+form.addEventListener('submit',async e=>{
+  e.preventDefault();
+  if(index<steps.length-1){e.stopImmediatePropagation();advance();return}
+  if(busy||!valid()||form.elements.website_confirm.value){e.stopImmediatePropagation();return;}
+  if(external){
+    const state=ghlTracker.getState();
+    if(state!=='ready'){
+      e.stopImmediatePropagation();
+      status.textContent=state==='preview'?'This is the website preview. Inquiries are sent from the secure live NueRev.io site.':'Unable to connect. Please reload this page or call +1 904-352-8591.';
+      return;
+    }
+    // Let the genuine, validated submit event bubble to HighLevel. Do not
+    // clear the fields, redirect, or claim confirmed delivery; its external
+    // tracking snippet does not expose a documented receipt callback.
+    busy=true;
+    track('form_submit_attempt',{form_kind:kind});
+    queueMicrotask(()=>{submit.disabled=true;status.textContent='Thank you for reaching out. Your submission has been initiated. If you do not hear back, call +1 904-352-8591.';});
+    return;
+  }
+  if(!config.endpoint)return;track('form_submit_attempt',{form_kind:kind});let values=Object.fromEntries(new FormData(form));delete values.website_confirm;const hasPhone=/^[+0-9() .-]{7,24}$/.test(String(values.phone||''))&&String(values.phone||'').replace(/\D/g,'').length>=7;values.sms_transactional_consent=hasPhone&&form.elements.sms_transactional_consent?.checked===true;values.sms_marketing_consent=hasPhone&&form.elements.sms_marketing_consent?.checked===true;values.attribution=attribution;values.website_confirm='';values.leadSource=attribution.utm_source||'direct';values.selectedSolution=attribution.solution||values.interest||values.program||'';if(!config.endpoint){track('form_submission_failed',{form_kind:kind,reason:'not_configured'});status.textContent='Online inquiry submission is not available. Please book a consultation instead.';return}busy=true;submit.disabled=true;status.textContent='Submitting securely…';try{let result=await fetch(config.endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(values)});if(!result.ok)throw Error('Submission rejected');let data=await result.json();if(data.accepted!==true)throw Error('Submission not confirmed');track('generate_lead',{form_kind:kind});status.textContent='Inquiry received. Thank you.';submit.hidden=true;}catch{track('form_submission_failed',{form_kind:kind,reason:'request_failed'});status.textContent='We could not confirm receipt. Please try again later.';submit.disabled=false}finally{busy=false}});show()});

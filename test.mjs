@@ -133,12 +133,13 @@ assert.ok(homepage.indexOf('recruit-section')<homepage.indexOf('dark closing'));
 assert.match(homepage,/id="industry-tab-0"[^>]*aria-selected="true"[^>]*>◎　Staffing and recruiting/);
 assert.match(homepage,/Number of data sources \(optional\)<input name="sources" type="number"\s+min=/);
 assert.match(homepage,/data-submit hidden disabled/);
-assert.match(homepage,/data-form-booking hidden>Book a Consultation/);
+assert.doesNotMatch(homepage,/data-form-booking/);
 assert.ok(fs.existsSync('dist/assessment-fit.mjs'));
 for(const slug of ['partner-application','solution-provider']){
   const h=fs.readFileSync('dist/'+slug+'/index.html','utf8');
-  assert.match(h,/Form entries are not submitted/);
-  assert.match(h,/Book a Consultation/);
+  assert.doesNotMatch(h,/Form entries are not submitted|data-form-booking/);
+  assert.match(h,/data-ghl-form/);
+  assert.match(h,/Book a Call/);
 }
 console.log('PASS: conversion layout, real consultation fallback, optional source count, assessment screening and savings, canonical metadata, clean navigation.');
 
@@ -156,12 +157,12 @@ for(const [slug,g] of Object.entries(industryGuides)){
 }
 const contact=fs.readFileSync('dist/contact/index.html','utf8');
 assert.match(contact,/data-form="contact"/);
-assert.match(contact,/Form entries are not submitted/);
+assert.doesNotMatch(contact,/Form entries are not submitted|data-form-booking/);
 assert.match(contact,/name="contact" type="text" required/);
 assert.match(contact,/name="company" type="text" required/);
 assert.match(contact,/name="email" type="email" required/);
 assert.match(contact,/name="phone" type="tel"\s+autocomplete/);
-assert.match(contact,/Book a Consultation/);
+assert.match(contact,/data-ghl-form/);
 assert.doesNotMatch(contact,/Written inquiries will be available soon/);
 assert.match(contact,/type="submit" class="btn" data-submit hidden disabled>Send inquiry/);
 const benefitsHero=fs.readFileSync('dist/supplemental-benefits/index.html','utf8').match(/<section class="pagehero benefithero"[\s\S]*?<\/section>/)[0];
@@ -288,3 +289,18 @@ assert.match(fs.readFileSync('dist/terms/index.html','utf8'),/Legacy Builderz LL
 assert.doesNotMatch(fs.readFileSync('dist/data-licensing/index.html','utf8'),/sms_marketing_consent/);
 console.log('PASS: separate optional SMS checkboxes on all five lead-form locations; policy links and SMS disclosures; calculator remains unaffected.');
 await import('./test-sms-consent.mjs');
+
+// All five lead forms are accessible to the external tracker; calculators are not lead forms.
+assert.ok(config.ghlExternalTrackingId.startsWith('tk_'));
+const formNames=['nuerev-home-assessment','nuerev-assessment','nuerev-contact','nuerev-partner','nuerev-provider'];
+for(let i=0;i<smsPages.length;i++){
+  const html=fs.readFileSync(smsPages[i],'utf8');
+  const f=html.match(/<form[^>]*data-ghl-form[\s\S]*?<\/form>/)?.[0];
+  assert.ok(f,smsPages[i]);
+  assert.match(f,/name="nuerev-[^"]+"/);
+  assert.match(f,/name="email" type="email" required/);
+  assert.match(f,/type="submit"/);
+  assert.doesNotMatch(f,/data-form-booking|Form entries are not submitted/);
+}
+assert.doesNotMatch(fs.readFileSync('dist/data-licensing/index.html','utf8'),/data-ghl-form/);
+await import('./test-ghl-tracking.mjs');

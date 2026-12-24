@@ -706,3 +706,7 @@ section[id],#portal,details{scroll-margin-top:110px}.phone-sticky{padding-bottom
 
 .form-legal-footer{display:flex;justify-content:center;align-items:center;gap:10px;flex-wrap:wrap;text-align:center;font-size:.86rem;line-height:1.5;border-top:1px solid var(--line);padding-top:15px;margin-top:18px;color:var(--muted)}
 .form-legal-footer a{color:var(--green);text-decoration:underline;text-underline-offset:3px}
+
+/* Final review keeps the original fields visible to the external CRM form detector. */
+.ghl-final-review .form-step:not([hidden])+.form-step:not([hidden]){border-top:1px solid var(--line);padding-top:26px;margin-top:24px}
+.ghl-final-review .form-step:not([hidden]):not(:last-of-type) h2{font-size:clamp(1.2rem,2vw,1.55rem)}
