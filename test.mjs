@@ -311,3 +311,11 @@ await import('./test-ghl-tracking.mjs');
 assert.match(fs.readFileSync('dist/terms/index.html','utf8'),/Age restriction \(18\+\):<\/strong> You must be at least 18 years of age/);
 assert.match(fs.readFileSync('dist/client.mjs','utf8'),/Thank you for contacting NueRev\. We look forward to connecting with you\./);
 console.log('PASS: Contact-specific confirmation and 18+ eligibility terms.');
+
+const partnerHome=fs.readFileSync('dist/partners/index.html','utf8');
+for(const name of ['Data Licensing Partnerships','Supplemental Benefits Partnerships','Independent payroll providers','Explore Both Solutions','Discuss a Strategic Partnership'])assert.ok(partnerHome.includes(name),name);
+for(const program of ['Data%20Licensing','Supplemental%20Benefits','Both'])assert.ok(partnerHome.includes('/partner-application/?program='+program));
+const partnerApp=fs.readFileSync('dist/partner-application/index.html','utf8');
+assert.ok(partnerApp.includes('Independent Payroll Provider'));
+assert.match(fs.readFileSync('dist/client.mjs','utf8'),/\['industry','objective','role','interest','employees','program'\]/);
+console.log('PASS: two solution-based partner categories, both-program and strategic consultation routes, independent payroll role, preserved application prefill.');
