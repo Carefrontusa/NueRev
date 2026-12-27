@@ -46,7 +46,8 @@ try{
  assert.equal((await handler(request({...contact,website_confirm:'bot'}))).status,400);
  assert.equal(calls,0);
  const res=await handler(request());assert.equal(res.status,200);assert.deepEqual(await res.json(),{accepted:true});
- assert.equal(body.locationId,'test-location');assert.equal(body.email,contact.email);
+ assert.ok(!Object.hasOwn(body,'locationId')); // v4 rejects a locationId with a sub-account private integration token.
+ assert.equal(body.email,contact.email);
  assert.equal(calls,1);
  globalThis.fetch=async()=>({ok:true,json:async()=>({contact:{id:'mock-contact-id',locationId:'test-location',customFields:[]}})});
  assert.equal((await handler(request())).status,502);
