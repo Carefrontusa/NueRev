@@ -124,13 +124,16 @@ for(const file of html){
 }
 const homepage=fs.readFileSync('dist/index.html','utf8');
 assert.match(homepage,/href="#opportunity-assessment">Start Free Assessment/);
-assert.match(homepage,/class="btn secondary " href="https:\/\/calendly\.com\/brian-carefrontusa\/virtualmeeting"/);
+assert.ok(homepage.includes('class="btn secondary " href="'+config.bookingUrl+'"'));
+assert.ok(homepage.includes("Innovative solutions that strengthen your bottom line and support a healthier workforce."));
+assert.ok(config.bookingUrl.startsWith("https://api.leadconnectorhq.com/widget/booking/"));
 assert.equal((homepage.match(/class="pillar-card"/g)||[]).length,2);
 assert.doesNotMatch(homepage,/Three areas of your business worth a closer look|Systems &amp; Workflows|Systems & WorkflowsAs NueRev expands/);
 assert.equal((homepage.match(/class="process-number"/g)||[]).length,3);
 assert.match(homepage,/Already serve B2B clients\? Add NueRev to your stack\./);
 assert.ok(homepage.indexOf('recruit-section')<homepage.indexOf('dark closing'));
-assert.match(homepage,/id="industry-tab-0"[^>]*aria-selected="true"[^>]*>◎　Staffing and recruiting/);
+assert.doesNotMatch(homepage,/Industries we serve|Every industry has a different story|id="industry-tab-0"/);
+assert.match(fs.readFileSync("dist/industries/index.html","utf8"),/Staffing and recruiting/);
 assert.match(homepage,/Number of data sources \(optional\)<input name="sources" type="number"\s+min=/);
 assert.match(homepage,/data-submit hidden disabled/);
 assert.doesNotMatch(homepage,/data-form-booking/);
