@@ -3,12 +3,14 @@ import {deskBands,ageBands,systemTypes,initialProfile,estimateDataOpportunity,co
 import {insightContent} from './src/insight-content.mjs';
 import {industryGuides} from './src/industry-guides.mjs';
 import {monogram as mark,iconSvg} from './src/brand.mjs';
-const out='dist';fs.mkdirSync(out,{recursive:true});fs.rmSync(path.join(out,'insights','ai-data-licensing-offer-comparison'),{recursive:true,force:true});fs.cpSync('src/assets',out+'/assets',{recursive:true});fs.copyFileSync('src/styles.css',out+'/styles.css');fs.copyFileSync('src/config.mjs',out+'/config.mjs');fs.copyFileSync('src/client.mjs',out+'/client.mjs');fs.copyFileSync('src/analytics.mjs',out+'/analytics.mjs');fs.copyFileSync('src/assessment-fit.mjs',out+'/assessment-fit.mjs');
+// Secret-free, opt-in Netlify release flag. Default build remains external tracking.
+const secureIntake=process.env.NUEREV_SECURE_INTAKE==='1';if(secureIntake)config.endpoint='/api/inquiry';
+const out='dist';fs.mkdirSync(out,{recursive:true});fs.rmSync(path.join(out,'insights','ai-data-licensing-offer-comparison'),{recursive:true,force:true});fs.cpSync('src/assets',out+'/assets',{recursive:true});fs.copyFileSync('src/styles.css',out+'/styles.css');fs.copyFileSync('src/config.mjs',out+'/config.mjs');if(secureIntake)fs.writeFileSync(out+'/config.mjs',fs.readFileSync('src/config.mjs','utf8').replace("endpoint:''","endpoint:'/api/inquiry'"));fs.copyFileSync('src/client.mjs',out+'/client.mjs');fs.copyFileSync('src/analytics.mjs',out+'/analytics.mjs');fs.copyFileSync('src/assessment-fit.mjs',out+'/assessment-fit.mjs');
 fs.copyFileSync('src/video-autoplay.mjs',out+'/video-autoplay.mjs');
 fs.copyFileSync('src/data-estimator.mjs',out+'/data-estimator.mjs');
 fs.copyFileSync('src/ghl-tracking.mjs',out+'/ghl-tracking.mjs');
 const revision=files=>createHash('sha256').update(files.map(file=>fs.readFileSync(file,'utf8')).join('\n')).digest('hex').slice(0,12);
-const cssRevision=revision(['src/styles.css']),jsRevision=revision(['src/client.mjs','src/video-autoplay.mjs','src/data-estimator.mjs','src/config.mjs','src/analytics.mjs','src/assessment-fit.mjs','src/ghl-tracking.mjs']);
+const cssRevision=revision(['src/styles.css']),jsRevision=(secureIntake?'secure-':'')+revision(['src/client.mjs','src/video-autoplay.mjs','src/data-estimator.mjs','src/config.mjs','src/analytics.mjs','src/assessment-fit.mjs','src/ghl-tracking.mjs']);
 fs.writeFileSync(out+'/client.mjs',fs.readFileSync('src/client.mjs','utf8').replace('./video-autoplay.mjs','./video-autoplay.mjs?v='+jsRevision).replace('./ghl-tracking.mjs','./ghl-tracking.mjs?v='+jsRevision));
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 const urlFor=slug=>config.canonical+'/'+(slug?slug+'/':'');
