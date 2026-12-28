@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import handler,{prepareInquiry,config} from './netlify/functions/inquiry.mjs';
+const base={email:'qa@example.invalid',submissionId:randomUUID(),website_confirm:'',phone:'+15555550101',sms_transactional_consent:false,sms_marketing_consent:false,attribution:{utm_campaign:'test-only',ref:'partner-test'}};
+const contact={...base,kind:'contact',formName:'nuerev-contact',contact:'QA Test',company:'QA Company',interest:'Data Licensing',message:'Mock question'};
+const assessment={...base,kind:'assessment',formName:'nuerev-assessment',contact:'QA Test',company:'QA Company',industry:'Engineering',years:'5',employees:'100',desk:'60',sources:'7',benefits:'Yes',peo:'No',objective:'Both'};
+const partner={...base,kind:'partner',formName:'nuerev-partner',first:'QA',last:'Test',location:'Texas',role:'Independent Payroll Provider',industry:'Payroll',experience:'5',type:'Organization',program:'Both',model:'Referral Partner',relationships:'Mock relationship'};
+const provider={...base,kind:'provider',formName:'nuerev-provider',contact:'QA Test',company:'QA Company',website:'https://example.invalid',solution:'Mock program',target:'Established business',benefit:'Mock benefit',implementation:'Mock steps',compliance:'Mock terms'};
+const field=(p,key)=>p.contact.customFields.find(x=>x.key==='contact.'+key)?.fieldValue;
+for(const record of [contact,assessment,{...assessment,formName:'nuerev-home-assessment'},partner,provider]){
+ const mapped=prepareInquiry(record,new Date('2026-12-27T00:00:00Z'));
+ assert.equal(field(mapped,'website_form_name'),record.formName);
+ assert.equal(field(mapped,'sms_transactional_consent'),'No');
+ assert.equal(field(mapped,'sms_marketing_consent'),'No');
+ assert.ok(mapped.details.includes('Attribution ref: partner-test'));
+ assert.ok(mapped.details.includes('Recorded (UTC): 2026-12-27T00:00:00.000Z'));
+ assert.equal(mapped.id,prepareInquiry(record).id);
+ assert.notEqual(mapped.id,prepareInquiry({...record,submissionId:randomUUID()}).id);
+ assert.ok(!Object.hasOwn(mapped.contact,'tags'));
+ assert.ok(!Object.hasOwn(mapped.contact,'dnd'));
+}
+assert.equal(field(prepareInquiry(assessment),'w2_employee_count'),100);
+assert.equal(field(prepareInquiry(assessment),'deskbased_employee_count'),60);
+assert.equal(field(prepareInquiry(partner),'strategic_partner_type'),'Independent Payroll Provider');
+assert.equal(field(prepareInquiry({...contact,sms_transactional_consent:true}),'sms_transactional_consent'),'Yes');
+assert.equal(field(prepareInquiry({...contact,sms_marketing_consent:true}),'sms_marketing_consent'),'Yes');
+assert.equal(field(prepareInquiry({...contact,sms_transactional_consent:'yes'}),'sms_transactional_consent'),'No');
+assert.throws(()=>prepareInquiry({...contact,phone:'',sms_marketing_consent:true}));
+assert.throws(()=>prepareInquiry({...assessment,desk:'101'}));
+assert.throws(()=>prepareInquiry({...contact,website_confirm:'robot'}));
+assert.throws(()=>prepareInquiry({...contact,formName:'nuerev-partner'}));
+assert.throws(()=>prepareInquiry({...contact,email:'not-an-email'}));
+assert.throws(()=>prepareInquiry({...contact,message:'x'.repeat(2001)}));
+assert.equal(config.rateLimit.aggregateBy[0],'ip');
+const keys=['NUEREV_INTAKE_API_READY','GHL_CONTACT_TOKEN','GHL_LOCATION_ID','SITE_ORIGIN'];
+const before=Object.fromEntries(keys.map(k=>[k,process.env[k]]));
+const oldFetch=globalThis.fetch;
+let calls=0,body;
+const request=(v=contact,origin='https://nuerev.io')=>new Request('https://nuerev.io/api/inquiry',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(v)});
+try{
+ Object.assign(process.env,{NUEREV_INTAKE_API_READY:'0',GHL_CONTACT_TOKEN:'mock-not-valid',GHL_LOCATION_ID:'test-location',SITE_ORIGIN:'https://nuerev.io'});
+ globalThis.fetch=async (url,opt)=>{calls++;assert.equal(url,'https://services.leadconnectorhq.com/contacts/upsert');assert.equal(opt.headers.Version,'v4');body=JSON.parse(opt.body);return {ok:true,json:async()=>({contact:{id:'mock-contact-id',locationId:'test-location',customFields:body.customFields}})}};
+ assert.equal((await handler(request())).status,503);
+ process.env.NUEREV_INTAKE_API_READY='1';
+ assert.equal((await handler(request(contact,'https://example.invalid'))).status,403);
+ assert.equal((await handler(request({...contact,website_confirm:'bot'}))).status,400);
+ assert.equal(calls,0);
+ const res=await handler(request());assert.equal(res.status,200);assert.deepEqual(await res.json(),{accepted:true});
+ assert.ok(!Object.hasOwn(body,'locationId')); // v4 rejects a locationId with a sub-account private integration token.
+ assert.equal(body.email,contact.email);
+ assert.equal(calls,1);
+ globalThis.fetch=async()=>({ok:true,json:async()=>({contact:{id:'mock-contact-id',locationId:'test-location',customFields:[]}})});
+ assert.equal((await handler(request())).status,502);
+ globalThis.fetch=async()=>({ok:false,status:422});
+ assert.equal((await handler(request())).status,502);
+ globalThis.fetch=async()=>({ok:true,json:async()=>({contact:{id:'wrong',locationId:'not-ours'}})});
+ assert.equal((await handler(request())).status,502);
+ globalThis.fetch=async()=>{throw Error('timeout')};
+ assert.equal((await handler(request())).status,502);
+}finally{globalThis.fetch=oldFetch;for(const k of keys)before[k]===undefined?delete process.env[k]:process.env[k]=before[k];}
+console.log('PASS: all five form mappings, numeric fields, consent independence, invalid/spam inputs, stable exact retry ID, contact upsert mock, API errors, disabled/forbidden origins, no tag/DND overwrite. No live contacts or messages created.');
