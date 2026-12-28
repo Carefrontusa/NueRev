@@ -106,8 +106,8 @@ export default async function handler(request){
  try {
   const result=await fetch(API+'/contacts/upsert',{method:'POST',headers:{
    Authorization:'Bearer '+env.GHL_CONTACT_TOKEN,Version:'v4','Content-Type':'application/json',Accept:'application/json'
-  },body:JSON.stringify({locationId:env.GHL_LOCATION_ID,...inquiry.contact}),redirect:'error',signal:AbortSignal.timeout(9000)});
-  if(!result.ok)return reply(502,false);
+  },body:JSON.stringify(inquiry.contact),redirect:'error',signal:AbortSignal.timeout(9000)}); // v4 sub-account tokens reject locationId in request body; verify response below.
+  if(!result.ok){console.warn('NueRev CRM intake upstream status '+result.status);return reply(502,false);}
   const json=await result.json();
   if(!json.contact?.id||json.contact.locationId!==env.GHL_LOCATION_ID)return reply(502,false);
   // v4 returns the contact's custom field values. Require the receipt and full details to be present rather than assuming every successful HTTP status persisted the answers.
